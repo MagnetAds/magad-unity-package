@@ -29,7 +29,7 @@ The pattern is the same as other well known SDKs (AdMob / AppLovin): call `Initi
 
 ## 1. Overview
 
-- Ad type: **full-screen (Interstitial)**, image or video. A rewarded video pays out once the user watches it through ([Step 7](#step-7--video-ads-sound-and-rewards)).
+- Ad type: **full-screen (Interstitial)**, image or video. A rewarded video pays out once the user watches enough of it ([Step 7](#step-7--video-ads-sound-and-rewards)).
 - Platform: **Android** only.
 - A few standard Gradle dependencies must be added to your build ([Step 2](#step-2--gradle-dependencies)).
 - No dangerous permissions and no permission dialog for the user. The `INTERNET` permission and the other required settings are merged into your app manifest automatically — **you do not need to edit the manifest by hand.**
@@ -74,30 +74,18 @@ None of these permissions are **dangerous**, and no permission dialog is shown t
 
 ## Step 1 — Install the package
 
-Choose one of the two methods below.
+Install the package from a `.unitypackage` file.
 
-### Method A) Install with a Git URL (recommended)
-
-In Unity:
-`Window → Package Manager → + button → Add package from git URL`
-and enter this address:
-
-```
-https://github.com/MagnetAds/magad-unity-package.git#v1.1.0
-```
-
-> - The tag at the end of the address (`#v1.1.0`) locks your project to this version. To move to the next version, just change the tag number.
-> - Requirement: **Git** must be installed on your machine and you need network access to GitHub.
-
-### Method B) Install from a .unitypackage file or by copying the folder
-
-Download the `.unitypackage` for the version you want from the Releases page and import it (`Assets → Import Package → Custom Package…`), or copy the whole `MagnetAd` folder into your project's `Assets`.
-
-Releases page:
+1. Open the Releases page and download the newest `MagnetAd-X.Y.Z.unitypackage`:
 
 ```
 https://github.com/MagnetAds/magad-unity-package/releases
 ```
+
+2. In Unity, import it with `Assets → Import Package → Custom Package…` and keep every file checked.
+
+> - **Updating:** delete the old `Assets/MagnetAd` folder first, then import the new file, so old and new files do not mix.
+> - The package cannot be installed with a Git URL in Package Manager. The release repository holds only the `.unitypackage` file and the guides, not a UPM package.
 
 > **Note:** the package namespace is `MagnetAdSDK` and the main class is `MagnetAd`. Always write `using MagnetAdSDK;` in your code.
 
@@ -246,8 +234,7 @@ A short note on each part:
 - **Every show uses up the ad:** after each successful `Show` (the `OnAdDismissed` event), call `RequestAd` again for the next one.
 - **Do not forget `Destroy`:** call `Destroy()` in the `OnDestroy` of whatever owns the ad, so the resources are released. The class is also `IDisposable` (usable with `using`). If you forget, the SDK prints a warning in the Console when the object is collected.
 - **If an ad is on screen when you call `Destroy`:** the `OnAdDismissed` event is still raised. So if you paused the game in `OnAdShown`, the game still comes back even if the scene changes in the middle of an ad.
-- **Preloading:** request the ad early (after a successful `Initialize`, or after the previous ad closes) so it is ready the moment you need it.
-- **Clicking the ad:** when the user clicks, the market page (Myket / Cafe Bazaar / Google Play) or the browser opens and your game goes to the background. The ad closes right away, so you get `OnAdDismissed` after `OnAdClicked`.
+- **Preloading:** request the ad early (after a successful `Initialize`, or after the previous ad closes) so it is ready the moment you need it. A loaded ad stays valid for **5 minutes**; if you do not show it within that time it expires and you have to call `RequestAd()` again to get a fresh one.
 
 ---
 
@@ -271,7 +258,7 @@ Show()
         ├─►  OnAdShown                       (the ad is on screen)
         │         ├─►  OnAdClicked  ─────►  OnAdDismissed
         │         │                          (the click opens the market/browser and closes the ad)
-        │         ├─►  OnRewarded            (rewarded video only: watched through)
+        │         ├─►  OnRewarded            (rewarded video only: watched long enough)
         │         └─►  OnAdDismissed         (the user closed the ad with the ✕ button)
         │
         └─►  OnAdFailedToShow(err)           (AD_NOT_READY / AD_EXPIRED / VIDEO_TIMEOUT / …)
@@ -281,15 +268,13 @@ Show()
 |-------|------|-------------|
 | `MagnetAd.OnInitializationComplete` | `Action<bool>` | Raised with the result when `Initialize` finishes, in addition to the method's own callback. If you subscribe after `Initialize` has already finished, you get the result on the next frame, so the order of your calls does not matter. Handlers are released after the event is raised. |
 | `OnAdLoading` | `Action` | The ad request started. |
-| `OnAdLoaded` | `Action` | The ad and its image are ready; `IsLoaded` becomes true. |
-| `OnAdFailedToLoad` | `Action<AdError>` | The ad request failed (network / server / image). |
+| `OnAdLoaded` | `Action` | The ad and its image or video are ready; `IsLoaded` becomes true. |
+| `OnAdFailedToLoad` | `Action<AdError>` | The ad request failed (network / server / download of the image or video). |
 | `OnAdShown` | `Action` | The ad was shown. |
-| `OnAdClicked` | `Action` | The user tapped the ad image (once per ad). `OnAdDismissed` follows right after it. |
+| `OnAdClicked` | `Action` | The user tapped the ad (once per ad). `OnAdDismissed` follows right after it. |
 | `OnAdDismissed` | `Action` | The ad closed (with the ✕ button or after a click). |
-| `OnAdFailedToShow` | `Action<AdError>` | The ad could not be shown (not ready, expired, the image did not render, and so on). |
-| `OnRewarded` | `Action` | Rewarded video only: the user watched the video through. Never raised for an image ad. See [Step 7](#step-7--video-ads-sound-and-rewards). |
-
-> While the ad is on screen, the close button (✕) first shows a **countdown of a few seconds** and then becomes active. The hardware Back button is disabled during the ad.
+| `OnAdFailedToShow` | `Action<AdError>` | The ad could not be shown (not ready, expired after its 5-minute validity window, the image did not render, and so on). |
+| `OnRewarded` | `Action` | Rewarded video only: the user watched long enough. Raised once per show, and never for an image ad. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
 > **Two important points about the order of events:**
 > - **A click closes the ad.** `OnAdDismissed` always comes after `OnAdClicked`, so if you pause the game in `OnAdShown`, resuming it in `OnAdDismissed` works for both paths (closing by hand and clicking).
@@ -332,21 +317,22 @@ _interstitial.OnAdLoaded += () =>
 
 ### 7-3) Receiving the reward
 
-When the user watches the video **through**, `OnRewarded` is raised on that ad object:
+When the user has watched **enough** of the video, `OnRewarded` is raised once on that ad object:
 
 ```csharp
 _interstitial.OnRewarded += () => GrantCoins(50);
 ```
 
+> Give the reward only in `OnRewarded`.
+
 > Subscribe to it **with the rest of the events, before `RequestAd`**. If no handler is attached at that moment the reward is lost — the SDK does not hold it for later.
 
-> The reward is announced the moment the view finishes and does not wait for the server, so a dropped connection cannot cost the user their prize. If granting the reward matters to you commercially, record it on your own server as well.
+> If the reward matters to you commercially, record it on your own server as well.
 
 ### 7-4) Video playback notes
 
-- A rewarded video usually cannot be closed before it ends, so the user cannot bail out early and still ask for the prize.
-- Screen brightness during playback follows the device's system brightness.
-- If playback stalls and nothing comes back, the SDK closes the ad itself and raises `OnAdFailedToShow` with the code `VIDEO_TIMEOUT`, so your game is never left waiting.
+- The user can close a rewarded video before watching enough. In that case `OnRewarded` is not raised and you get only `OnAdDismissed`, so do not give the reward.
+- If the video cannot play, the SDK closes the ad and raises `OnAdFailedToShow`, so your game is never left waiting.
 
 ---
 
@@ -437,7 +423,7 @@ namespace MagnetAdSDK
 | `MagnetAd.VideoMuted` | Silences video ads without clearing `VideoVolume`, so unmuting returns to the same level. |
 | `PlacementType` | The kind of the loaded ad. `UNKNOWN` before `OnAdLoaded`. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
-> **About `IsLoaded`:** an expired ad reports `false` quickly, so this value does not go stale. Every successful show uses up the ad and `IsLoaded` becomes `false` again; you must call `RequestAd()` for the next one. Read this property from the main thread only.
+> **About `IsLoaded`:** a loaded ad is valid for 5 minutes, and an expired one reports `false` quickly, so this value does not go stale. Every successful show uses up the ad and `IsLoaded` becomes `false` again; you must call `RequestAd()` for the next one. Read this property from the main thread only.
 
 > **Calling from other threads:** you can call any public method from any thread (inside Firebase's `ContinueWith`, for example). The SDK moves the work to the main thread itself. All events are always raised on the Unity main thread.
 
@@ -453,10 +439,10 @@ Always compare `AdError.Code` against the constants in the `AdErrorCode` class, 
 | `AdErrorCode.NETWORK_ERROR` | The server could not be reached / a network error. |
 | `AdErrorCode.SERVER_ERROR` | A server-side error (5xx). |
 | `AdErrorCode.INVALID_RESPONSE` | The server response could not be processed. |
-| `AdErrorCode.ASSET_LOAD_FAILED` | Downloading or showing the ad image failed. |
+| `AdErrorCode.ASSET_LOAD_FAILED` | Downloading or showing the ad image or video failed. |
 | `AdErrorCode.NO_FILL` | There is no suitable ad for this request right now. This is not a fault; request again a little later. |
 | `AdErrorCode.AD_NOT_READY` | `Show()` was called with no loaded ad. |
-| `AdErrorCode.AD_EXPIRED` | The cached ad has expired; call RequestAd again. |
+| `AdErrorCode.AD_EXPIRED` | The cached ad has expired. An ad is valid for 5 minutes after it loads; call RequestAd again to get a new one. |
 | `AdErrorCode.ACTIVITY_UNAVAILABLE` | The app screen was not available and the ad could not be shown. |
 | `AdErrorCode.SHOW_FAILED` | An unknown error while showing the ad. |
 | `AdErrorCode.TIMEOUT` | Getting the ad took too long. |
@@ -482,7 +468,9 @@ Always compare `AdError.Code` against the constants in the `AdErrorCode` class, 
 | The warning `Ads are only available in Android builds` in the Editor | This is normal — ads are only supported in an Android build; test on a device. |
 | The installed market does not open and the browser opens instead | The `<queries>` section was dropped during the merge; check the merged manifest output of the build (it must contain the three market packages). |
 | `Show()` immediately gives `AD_NOT_READY` | Call `RequestAd()` before showing and wait for `OnAdLoaded`. |
-| `AD_EXPIRED` when showing | The cached ad went stale; call `RequestAd()` again in the error handler (the sample code does exactly this). |
+| `AD_EXPIRED` when showing | More than 5 minutes passed since the ad loaded, so it went stale; call `RequestAd()` again in the error handler to get a new ad (the sample code does exactly this). |
+| `OnRewarded` never fires | The placement is not a rewarded one (check the Placement Id), or the user closed the video before watching enough. Call `Initialize` with `debugMode: true` and read the `MagnetAd` logs in logcat. |
+| `OnAdFailedToShow(VIDEO_TIMEOUT)` | The video player stalled. If it happens again and again, send the device model to the Magnet team. |
 | Will not install on the device (Honor/Huawei) | Turn off **Pure Mode** in the device settings, and make sure the build includes **ARM64** and the Backend is **IL2CPP**. |
 
 For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can be seen in the Console and in logcat.
@@ -498,4 +486,4 @@ For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can
 
 ---
 
-*Package version: `1.1.0` — readable at runtime from the `MagnetAd.Version` constant.*
+*Package version: `1.3.0` — readable at runtime from the `MagnetAd.Version` constant.*
