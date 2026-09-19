@@ -486,4 +486,4 @@ For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can
 
 ---
 
-*Package version: `1.3.0` — readable at runtime from the `MagnetAd.Version` constant.*
+*Package version: `1.1.0` — readable at runtime from the `MagnetAd.Version` constant.*
