@@ -1,10 +1,10 @@
 # MagnetAd SDK for Unity — Publisher Guide
 
-This is a step-by-step guide for installing and using the **MagnetAd** package in Unity projects, to show **full-screen (Interstitial)** ads on **Android** — either plain or **rewarded video**.
+This is a step-by-step guide for installing and using the **MagnetAd** package in Unity projects, to show **full-screen (Interstitial)** ads on **Android** — either plain or **rewarded video** — and **banner** ads.
 
-The pattern is the same as other well known SDKs (AdMob / AppLovin): call `Initialize` once, then create one `InterstitialAd` object per placement, call `RequestAd`, and call `Show` when the ad is ready.
+To integrate: call `Initialize` once, then create one `InterstitialAd` object per placement, call `RequestAd`, and call `Show` when the ad is ready.
 
-> You choose whether a placement is plain or rewarded when you create it in the publisher panel. Whether a given ad arrives as an image or a video is decided per request, and your integration code is the same for both.
+> You choose whether a placement is plain or rewarded when you create it in the publisher panel. Plain interstitials may contain image, video or HTML5 creatives; your loading and showing code is the same for all three. Rewarded placements use video.
 
 ---
 
@@ -19,17 +19,19 @@ The pattern is the same as other well known SDKs (AdMob / AppLovin): call `Initi
 7. [Step 5 — Write the integration code](#step-5--write-the-integration-code)
 8. [Step 6 — Ad lifecycle and events](#step-6--ad-lifecycle-and-events)
 9. [Step 7 — Video ads, sound and rewards](#step-7--video-ads-sound-and-rewards)
-10. [Testing on a device](#testing-on-a-device)
-11. [Full API reference](#full-api-reference)
-12. [Error codes](#error-codes)
-13. [Troubleshooting](#troubleshooting)
-14. [Limits](#limits)
+10. [Step 8 — Banner ads](#step-8--banner-ads)
+11. [Testing on a device](#testing-on-a-device)
+12. [Full API reference](#full-api-reference)
+13. [Error codes](#error-codes)
+14. [Troubleshooting](#troubleshooting)
+15. [Limits](#limits)
 
 ---
 
 ## 1. Overview
 
-- Ad type: **full-screen (Interstitial)**, image or video. A rewarded video pays out once the user watches enough of it ([Step 7](#step-7--video-ads-sound-and-rewards)).
+- Ad types: **full-screen (Interstitial)**, image, video or HTML5. A rewarded video pays out once the user watches enough of it ([Step 7](#step-7--video-ads-sound-and-rewards)).
+- **Banner**: a strip at the top or bottom of the screen that refreshes itself ([Step 8](#step-8--banner-ads)).
 - Platform: **Android** only.
 - A few standard Gradle dependencies must be added to your build ([Step 2](#step-2--gradle-dependencies)).
 - No dangerous permissions and no permission dialog for the user. The `INTERNET` permission and the other required settings are merged into your app manifest automatically — **you do not need to edit the manifest by hand.**
@@ -60,7 +62,7 @@ These permissions and settings are added to your app automatically, with no manu
 
 None of these permissions are **dangerous**, and no permission dialog is shown to the user.
 
-> **`AD_ID` and the Data safety form:** the `com.google.android.gms.permission.AD_ID` permission is added to your manifest. If you publish your app on **Google Play**, you must declare this in the *Data safety* form. If your app is aimed at children and must not have this permission, you can remove it in your own manifest:
+> **`AD_ID` and the Data safety form:** the `com.google.android.gms.permission.AD_ID` permission is added to your manifest. If you publish your app on **Google Play**, check the merged manifest and complete the applicable advertising ID and data disclosures for your app. If your app is aimed at children and must not have this permission, you can remove it in your own manifest:
 >
 > ```xml
 > <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
@@ -93,6 +95,8 @@ https://github.com/MagnetAds/magad-unity-package/releases
 
 ## Step 2 — Gradle dependencies
 
+Package `1.5.0` supports image, video and HTML5 full-screen interstitial creatives through the existing `InterstitialAd` API. HTML5 ads require no additional Unity API or dependency. Rewarded placements use video; grant rewards only through `OnRewarded`.
+
 **This is the most important setup step.** The standard libraries the SDK needs at runtime must be downloaded by Gradle. If you skip this step, the app will crash on `Initialize` with a `NoClassDefFoundError`.
 
 There are two methods; do **only one** of them.
@@ -111,18 +115,17 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
-    implementation 'androidx.core:core-ktx:1.10.1'
+    implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
-    implementation 'com.google.android.gms:play-services-ads-identifier:18.0.1'
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.1.0'
 **DEPS**}
 ```
 
 > - If another SDK (Firebase, AdMob and so on) brings the same libraries with a **different version**, that is fine — Gradle picks the higher one. The only real problem is when another plugin puts the same libraries in `Plugins/Android` as **raw jar/aar files** (the Duplicate class error — see [Troubleshooting](#troubleshooting)).
 > - To download these libraries, the build machine needs access to `google()`/`mavenCentral()` or a mirror such as `maven.myket.ir`.
 > - **`play-services-ads-identifier` is not optional.** Without it, the app crashes on the first ad request with a `NoClassDefFoundError`. Because access to Google's repository is limited in Iran, get this library and the one it depends on (`play-services-basement`) from the `https://maven.myket.ir/` mirror, and put that mirror **before** `google()`.
-> - **Do not raise these versions.** They are chosen so the build also works with **Target API 33**. For example `androidx.core:core-ktx:1.12.0` and newer force the build to compile against **API 34**, and on Unity 2021.3 that fails with `requires libraries and applications that depend on it to compile against version 34`. If your project's Target API is 34 or higher, raising the versions is fine.
+> - **Android compile SDK 34 or newer is required** by the bundled dependency versions. In Unity, select an installed Target API Level of at least 34 and use an Android build toolchain compatible with that API. Projects still compiling against API 33 must update their build setup before upgrading this package.
 
 ---
 
@@ -147,11 +150,9 @@ The ad is shown natively and has **no dependency at all** on uGUI, the EventSyst
 You get two ids from the MagnetAd publisher panel:
 
 - **App Id** (your property id) — used in the `MagnetAd.Initialize` method.
-- **Placement Id** (the ad placement id) — used in the `InterstitialAd` constructor.
+- **Placement Id** (the ad placement id) — used in the `InterstitialAd` or `BannerAd` constructor. A banner needs a banner placement of its own.
 
 Each placement is created in the panel as either plain or rewarded, so you already know which kind the id in your code refers to. Use a rewarded placement only where you actually hand out a prize.
-
-> These ids are sent as strings and the server is what validates them.
 
 ---
 
@@ -188,7 +189,7 @@ public class AdsManager : MonoBehaviour
             _interstitial.OnAdFailedToLoad += err => Debug.LogWarning($"Load failed: {err.Code}");
             _interstitial.OnAdShown        += () => Time.timeScale = 0f;
             _interstitial.OnAdClicked      += () => Debug.Log("Ad clicked");
-            _interstitial.OnRewarded       += () => GrantCoins(50);   // rewarded placements only
+            _interstitial.OnRewarded       += () => Debug.Log("Reward earned");
             _interstitial.OnAdDismissed    += () =>
             {
                 Time.timeScale = 1f;
@@ -227,6 +228,7 @@ A short note on each part:
 - `LoadAd` — creates the ad object only once (one is enough for the whole session), hooks up the events, and calls `RequestAd`. The game is paused in `OnAdShown` and resumed in `OnAdDismissed` and `OnAdFailedToShow`.
 - `ShowAdNow` — connect this method to the right event in your game (the end of a level, for example). If no ad is ready, it requests one.
 - `OnDestroy` — releases the resources.
+- Replace the `OnRewarded` log with your game's reward logic for rewarded placements.
 
 ### Key points
 
@@ -268,27 +270,27 @@ Show()
 |-------|------|-------------|
 | `MagnetAd.OnInitializationComplete` | `Action<bool>` | Raised with the result when `Initialize` finishes, in addition to the method's own callback. If you subscribe after `Initialize` has already finished, you get the result on the next frame, so the order of your calls does not matter. Handlers are released after the event is raised. |
 | `OnAdLoading` | `Action` | The ad request started. |
-| `OnAdLoaded` | `Action` | The ad and its image or video are ready; `IsLoaded` becomes true. |
+| `OnAdLoaded` | `Action` | The ad creative is ready; `IsLoaded` becomes true. |
 | `OnAdFailedToLoad` | `Action<AdError>` | The ad request failed (network / server / download of the image or video). |
 | `OnAdShown` | `Action` | The ad was shown. |
 | `OnAdClicked` | `Action` | The user tapped the ad (once per ad). `OnAdDismissed` follows right after it. |
 | `OnAdDismissed` | `Action` | The ad closed (with the ✕ button or after a click). |
 | `OnAdFailedToShow` | `Action<AdError>` | The ad could not be shown (not ready, expired after its 5-minute validity window, the image did not render, and so on). |
-| `OnRewarded` | `Action` | Rewarded video only: the user watched long enough. Raised once per show, and never for an image ad. See [Step 7](#step-7--video-ads-sound-and-rewards). |
+| `OnRewarded` | `Action` | Rewarded video only: the user watched long enough. Raised once per rewarded video show, never for image or HTML5 ads. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
 > **Two important points about the order of events:**
-> - **A click closes the ad.** `OnAdDismissed` always comes after `OnAdClicked`, so if you pause the game in `OnAdShown`, resuming it in `OnAdDismissed` works for both paths (closing by hand and clicking).
+> - **A click closes the full-screen ad, including HTML5.** `OnAdDismissed` always comes after `OnAdClicked`, so if you pause the game in `OnAdShown`, resuming it in `OnAdDismissed` works for both paths (closing by hand and clicking).
 > - **If the ad image does not render after it opens**, the ad closes and only `OnAdFailedToShow` with the code `ASSET_LOAD_FAILED` is raised — `OnAdDismissed` does not come in this case. So if you paused the game, make sure you also resume it in `OnAdFailedToShow` (the sample code does this).
 
 ---
 
 ## Step 7 — Video ads, sound and rewards
 
-An ad may arrive as an image or as a video. Your code is the same for both — the same `RequestAd` and the same `Show`. Only two things differ: **sound** and **rewards**.
+A plain interstitial may arrive as an image, video or HTML5 creative. Rewarded placements use video. Use the same `RequestAd` and `Show` calls for all creative formats. Grant rewards only through `OnRewarded`. HTML5 interstitials do not award rewards.
 
-### 7-1) Video sound
+### 7-1) Video and HTML5 sound
 
-Most games have their own sound setting, and a video ad that ignores it is a bad surprise. Two properties on `MagnetAd` handle this:
+Most games have their own sound setting, and a video ad that ignores it is a bad surprise. Two properties on `MagnetAd` control both video and HTML5 audio:
 
 ```csharp
 MagnetAd.VideoVolume = 0.5f;   // 0f (silent) to 1f (loudest), default 1f
@@ -335,6 +337,79 @@ _interstitial.OnRewarded += () => GrantCoins(50);
 - If the video cannot play, the SDK closes the ad and raises `OnAdFailedToShow`, so your game is never left waiting.
 
 ---
+
+## Step 8 — Banner ads
+
+A banner is a strip laid over your game at the top or bottom of the screen. Create it once and call `LoadAd` once; the SDK manages subsequent loads. Use `OnAdImpression` for impression notifications.
+
+```csharp
+using UnityEngine;
+using MagnetAdSDK;
+
+public class BannerManager : MonoBehaviour
+{
+    [SerializeField] private string appId             = "YOUR-APP-ID";
+    [SerializeField] private string bannerPlacementId = "YOUR-BANNER-PLACEMENT-ID";
+
+    private BannerAd _banner;
+
+    void Start()
+    {
+        MagnetAd.Initialize(appId, success =>
+        {
+            if (!success) { Debug.LogWarning("MagnetAd init failed"); return; }
+
+            _banner = new BannerAd(bannerPlacementId, BannerPosition.BOTTOM);
+            _banner.OnAdLoaded       += () => Debug.Log("Banner loaded");
+            _banner.OnAdFailedToLoad += err => Debug.LogWarning($"Banner failed: {err.Code}");
+            _banner.OnAdClicked      += () => Debug.Log("Banner clicked");
+            _banner.LoadAd();
+        });
+    }
+
+    void OnDestroy()
+    {
+        _banner?.Destroy();
+        _banner = null;
+    }
+}
+```
+
+### 8-1) Size and position
+
+- The banner fills the width of the screen. Its height is set by the SDK from that width: between **50** and **90** dp, and never more than 15% of the screen height. You cannot set the size.
+- `BannerPosition.TOP` or `BannerPosition.BOTTOM` (the default) is chosen once, in the constructor.
+- The banner is drawn **over** the game, so it covers whatever is under it. Keep buttons and important UI out of that strip. The SDK keeps the banner clear of the notch and the system bars.
+- The banner is not part of a scene. It stays on screen across scene loads until you call `Hide()` or `Destroy()`.
+
+### 8-2) Show, hide and refresh
+
+- `Hide()` takes the banner off the screen without destroying it, and `Show()` brings it back. Use this, for example, during gameplay or while a full-screen ad is showing.
+- The SDK manages subsequent banner loads; do not add a separate refresh timer.
+- `PauseAutoRefresh()` and `ResumeAutoRefresh()` stop and restart the refresh yourself.
+- Call `LoadAd()` once after initialization succeeds. Do not call it from a failure callback or add banner retry timers. For `THROTTLED`, stop manual load requests and keep the existing banner.
+
+### 8-3) Banner events
+
+| Event | When |
+|-------|------|
+| `OnAdLoaded` | A new ad is on the banner. It fires again for **every** new ad a refresh brings. |
+| `OnAdFailedToLoad` | A load or refresh got no ad. It can fire many times, because the SDK keeps retrying. |
+| `OnAdImpression` | The current ad was seen enough to count. |
+| `OnAdClicked` | The user tapped the banner. A click opens the destination and does **not** close the banner. |
+| `OnAdHeightChanged(int)` | The measured banner height changed, in device pixels. Update reserved UI space. |
+
+> Unlike `InterstitialAd`, a banner does not end with one result: it keeps loading, so you do not need to call `LoadAd` again after a failure.
+
+> - **If a refresh fails,** the ad already on screen stays.
+> - Call `LoadAd` after `Initialize` succeeds. If you call it earlier, you get `OnAdFailedToLoad` with `NOT_INITIALIZED` and the SDK retries by itself.
+> - Call `Destroy()` when you no longer need the banner. It removes the banner from the screen and stops all its work.
+
+---
+
+## Banner layout
+
+Use `HeightPx` and `OnAdHeightChanged(int)` to reserve banner space within `Screen.safeArea`. The height is in device pixels, excludes system-bar and cutout insets, and is `-1` until measured. Convert pixels to your UI coordinates (including Canvas scale). Update spacing after rotation. `Hide()` retains the last height; clear reserved space when hidden or destroyed. `IsVisible` records the requested visibility, not whether an ad loaded or an impression occurred.
 
 ## Testing on a device
 
@@ -399,6 +474,29 @@ namespace MagnetAdSDK
         public void Destroy();                    // releases the ad; safe to call more than once
     }
 
+    public sealed class BannerAd : IDisposable
+    {
+        public BannerAd(string placementId,
+                        BannerPosition position = BannerPosition.BOTTOM);   // never throws
+        public string PlacementId { get; }
+        public BannerPosition Position { get; }
+        public int HeightPx { get; }              // -1 until native measurement; excludes insets
+        public event Action<int> OnAdHeightChanged; // Unity main thread; height in native pixels
+        public bool IsVisible { get; }                     // false after Hide(), true after Show()
+
+        public event Action OnAdLoaded;                    // again for every refreshed ad
+        public event Action<AdError> OnAdFailedToLoad;
+        public event Action OnAdImpression;
+        public event Action OnAdClicked;
+
+        public void LoadAd();                     // starts the banner; it refreshes by itself after that
+        public void Show();
+        public void Hide();                       // takes the banner off the screen
+        public void PauseAutoRefresh();
+        public void ResumeAutoRefresh();
+        public void Destroy();                    // removes the banner; safe to call more than once
+    }
+
     public sealed class AdError
     {
         public string Code { get; }      // one of the AdErrorCode values
@@ -407,7 +505,9 @@ namespace MagnetAdSDK
 
     public enum AdState { IDLE, LOADING, LOADED, SHOWING, DESTROYED }
 
-    public enum PlacementType { UNKNOWN, INTERSTITIAL, REWARDED }
+    public enum PlacementType { UNKNOWN, INTERSTITIAL, REWARDED, BANNER }
+
+    public enum BannerPosition { TOP, BOTTOM }
 
     public static class AdErrorCode { /* the constants listed below */ }
 }
@@ -415,12 +515,12 @@ namespace MagnetAdSDK
 
 | Method | Description |
 |--------|-------------|
-| `MagnetAd.Initialize(appId, cb)` | Non-blocking. Talks to the server in the background and returns the result as a `bool`. The callback is always called and never left unanswered. To try again, just call it again. |
+| `MagnetAd.Initialize(appId, cb)` | Non-blocking. Talks to the server in the background and returns the result as a `bool`. The callback is always called and never left unanswered. Repeated calls return the completed result; they do not start a fresh initialization attempt. Handle failure without an automatic initialization retry loop. |
 | `RequestAd()` | Non-blocking. The result always comes through `OnAdLoaded` or `OnAdFailedToLoad`. If a request is already running, a second call is ignored (no second request goes to the server) and a warning is printed in the Console. |
 | `Show()` | Shows the preloaded ad. If no ad is ready, `OnAdFailedToShow(AD_NOT_READY)` is raised. |
 | `Destroy()` | Releases the ad resources. The instance cannot be used after that. If an ad is on screen when you call it, `OnAdDismissed` is also raised so a paused game always comes back. |
-| `MagnetAd.VideoVolume` | Video-ad volume, `0f` to `1f` (default `1f`). Settable before `Initialize` or at any time after, including mid-playback. Values outside the range are clamped. |
-| `MagnetAd.VideoMuted` | Silences video ads without clearing `VideoVolume`, so unmuting returns to the same level. |
+| `MagnetAd.VideoVolume` | Video and HTML5 audio volume, `0f` to `1f` (default `1f`). Settable before `Initialize` or at any time after, including mid-playback. Values outside the range are clamped. |
+| `MagnetAd.VideoMuted` | Silences video and HTML5 audio without clearing `VideoVolume`, so unmuting returns to the same level. |
 | `PlacementType` | The kind of the loaded ad. `UNKNOWN` before `OnAdLoaded`. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
 > **About `IsLoaded`:** a loaded ad is valid for 5 minutes, and an expired one reports `false` quickly, so this value does not go stale. Every successful show uses up the ad and `IsLoaded` becomes `false` again; you must call `RequestAd()` for the next one. Read this property from the main thread only.
@@ -452,6 +552,17 @@ Always compare `AdError.Code` against the constants in the `AdErrorCode` class, 
 | `AdErrorCode.VIDEO_TIMEOUT` | The video never started, or stalled and stopped responding; the SDK closed the ad. |
 | `AdErrorCode.UNKNOWN` | Any other error. |
 
+Additional banner error codes and how to interpret them:
+
+| C# constant | Meaning |
+|-------------|---------|
+| `AdErrorCode.UNKNOWN_PLACEMENT` | The server does not know this Placement Id. |
+| `AdErrorCode.PLACEMENT_INACTIVE` | The placement is turned off in the panel. |
+| `AdErrorCode.REJECTED_DEVICE` | Ads are unavailable on this device. |
+| `AdErrorCode.THROTTLED` | A new ad was asked for too soon after the last one. The current ad stays. |
+| `AdErrorCode.NO_ELIGIBLE_CAMPAIGN` | No campaign fits this request right now. |
+| `AdErrorCode.FREQUENCY_CAPPED` | Ads are temporarily unavailable; let the banner manage subsequent loads. |
+
 ---
 
 ## Troubleshooting
@@ -471,6 +582,8 @@ Always compare `AdError.Code` against the constants in the `AdErrorCode` class, 
 | `AD_EXPIRED` when showing | More than 5 minutes passed since the ad loaded, so it went stale; call `RequestAd()` again in the error handler to get a new ad (the sample code does exactly this). |
 | `OnRewarded` never fires | The placement is not a rewarded one (check the Placement Id), or the user closed the video before watching enough. Call `Initialize` with `debugMode: true` and read the `MagnetAd` logs in logcat. |
 | `OnAdFailedToShow(VIDEO_TIMEOUT)` | The video player stalled. If it happens again and again, send the device model to the Magnet team. |
+| The banner does not appear | Check `OnAdFailedToLoad`: `UNKNOWN_PLACEMENT` or `PLACEMENT_INACTIVE` means the id or the panel setting is wrong. Also make sure you did not call `Hide()`, and that `LoadAd()` came after a successful `Initialize`. |
+| The banner covers game buttons | The banner is drawn over the game. Use `HeightPx` and `OnAdHeightChanged` to reserve measured banner space within `Screen.safeArea`; convert pixels to Canvas units. |
 | Will not install on the device (Honor/Huawei) | Turn off **Pure Mode** in the device settings, and make sure the build includes **ARM64** and the Backend is **IL2CPP**. |
 
 For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can be seen in the Console and in logcat.
@@ -480,10 +593,11 @@ For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can
 ## Limits
 
 - **Android builds only** (iOS and the Unity Editor are not supported; in the Editor and on other platforms every call returns with a warning, does nothing, and fails).
-- **Interstitial** ads only (plain and rewarded video).
-- No Banner or Native in this version.
-- Your code cannot decide whether an ad arrives as an image or as a video.
+- **Interstitial** ads (plain and rewarded video) and **Banner** ads.
+- No Native ads in this version.
+- A banner is always full width, at the top or bottom of the screen. It cannot be placed inside your own UI.
+- Your code does not select the creative format. Plain interstitials can show image, video or HTML5 ads through the same API.
 
 ---
 
-*Package version: `1.1.0` — readable at runtime from the `MagnetAd.Version` constant.*
+*Package version: `1.5.0` — readable at runtime from the `MagnetAd.Version` constant.*

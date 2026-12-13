@@ -2,11 +2,11 @@
 
 # راهنمای استفاده از MagnetAd SDK در یونیتی (ویژه ناشران)
 
-این سند راهنمای گام‌به‌گام نصب و استفاده از پکیج تبلیغاتی **MagnetAd** در پروژه‌های Unity است؛ برای نمایش آگهی **تمام‌صفحه (Interstitial)** روی **اندروید**، چه از نوع **تصویری** و چه از نوع **ویدیویی جایزه‌دار (Rewarded)**.
+این سند راهنمای گام‌به‌گام نصب و استفاده از پکیج تبلیغاتی **MagnetAd** در پروژه‌های Unity است؛ برای نمایش آگهی **تمام‌صفحه (Interstitial)** روی **اندروید**، چه از نوع **تصویری** و چه از نوع **ویدیویی جایزه‌دار (Rewarded)**، و همچنین آگهی **بنری (Banner)**.
 
 الگوی استفاده مانند SDKهای شناخته‌شده (AdMob / AppLovin) است: یک بار `Initialize`، سپس به‌ازای هر جایگاه یک آبجکت `InterstitialAd` بسازید، `RequestAd` کنید و وقتی آماده شد `Show` بزنید.
 
-> جایزه‌دار بودن یا نبودن هر جایگاه را خودتان در پنل ناشر مشخص می‌کنید. اما اینکه محتوای هر آگهی تصویر باشد یا ویدیو، از قبل معلوم نیست و کد یکپارچه‌سازی برای هر دو یکی است.
+> جایزه‌دار بودن یا نبودن هر جایگاه را خودتان در پنل ناشر مشخص می‌کنید. تبلیغ تمام‌صفحهٔ معمولی می‌تواند تصویر، ویدئو یا HTML5 باشد؛ کد بارگذاری و نمایش هر سه یکی است. جایگاه جایزه‌دار از ویدئو استفاده می‌کند.
 
 ---
 
@@ -21,17 +21,19 @@
 7. [گام ۵ — نوشتن کد یکپارچه‌سازی](#گام-۵--نوشتن-کد-یکپارچهسازی)
 8. [گام ۶ — چرخهٔ عمر آگهی و رویدادها](#گام-۶--چرخهٔ-عمر-آگهی-و-رویدادها)
 9. [گام ۷ — آگهی ویدیویی، صدا و جایزه](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه)
-10. [آزمایش روی دستگاه](#آزمایش-روی-دستگاه)
-11. [مرجع کامل API](#مرجع-کامل-api)
-12. [کدهای خطا](#کدهای-خطا)
-13. [عیب‌یابی مشکلات رایج](#عیبیابی-مشکلات-رایج)
-14. [محدودیت‌ها](#محدودیتها)
+10. [گام ۸ — آگهی بنری](#گام-۸--آگهی-بنری)
+11. [آزمایش روی دستگاه](#آزمایش-روی-دستگاه)
+12. [مرجع کامل API](#مرجع-کامل-api)
+13. [کدهای خطا](#کدهای-خطا)
+14. [عیب‌یابی مشکلات رایج](#عیبیابی-مشکلات-رایج)
+15. [محدودیت‌ها](#محدودیتها)
 
 ---
 
 ## ۱. معرفی کوتاه
 
-- نوع آگهی: **تمام‌صفحه (Interstitial)**، تصویری یا ویدیویی. ویدیوهای جایزه‌دار وقتی کاربر به اندازهٔ کافی تماشا کند، **جایزه (Reward)** می‌دهند ([گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه)).
+- نوع آگهی: **تمام‌صفحه (Interstitial)**، تصویری، ویدئویی یا HTML5. ویدیوهای جایزه‌دار وقتی کاربر به اندازهٔ کافی تماشا کند، **جایزه (Reward)** می‌دهند ([گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه)).
+- آگهی **بنری (Banner)**: نواری بالا یا پایین صفحه که خودش آگهی را تازه می‌کند ([گام ۸](#گام-۸--آگهی-بنری)).
 - پلتفرم: فقط **اندروید**.
 - چند وابستگی استاندارد Gradle باید به بیلد شما اضافه شود ([گام ۲](#گام-۲--وابستگیهای-gradle)).
 - بدون هیچ مجوز خطرناک و بدون دیالوگ درخواست دسترسی از کاربر. مجوز `INTERNET` و سایر تنظیمات لازم به‌صورت خودکار در مانیفست برنامهٔ شما ادغام (merge) می‌شوند — **نیازی به ویرایش دستی مانیفست نیست.**
@@ -131,11 +133,10 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
-    implementation 'androidx.core:core-ktx:1.10.1'
+    implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
-    implementation 'com.google.android.gms:play-services-ads-identifier:18.0.1'
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.1.0'
 **DEPS**}
 ```
 
@@ -144,7 +145,9 @@ dependencies {
 > - اگر SDK دیگری (فایربیس، AdMob و …) همین کتابخانه‌ها را با **نسخهٔ متفاوت** بیاورد مشکلی نیست — Gradle نسخهٔ بالاتر را انتخاب می‌کند. مشکل فقط زمانی است که پلاگین دیگری همین کتابخانه‌ها را به‌صورت **فایل خام jar/aar** در `Plugins/Android` گذاشته باشد (خطای Duplicate class — بخش [عیب‌یابی](#عیبیابی-مشکلات-رایج)).
 > - برای دانلود این کتابخانه‌ها، ماشین بیلد باید به `google()`/`mavenCentral()` (یا میرورهایی مثل `maven.myket.ir`) دسترسی داشته باشد.
 > - **‏`play-services-ads-identifier` اختیاری نیست.** اگر این کتابخانه نباشد، برنامه در اولین درخواست آگهی با `NoClassDefFoundError` کرش می‌کند. چون دسترسی به مخزن گوگل در ایران محدود است، این کتابخانه و وابستگی‌اش (`play-services-basement`) را از میرور `https://maven.myket.ir/` بگیرید و این میرور را **قبل از** `google()` قرار دهید.
-> - **نسخه‌ها را بالاتر نبرید.** این نسخه‌ها طوری انتخاب شده‌اند که با **Target API 33** هم بیلد شوند. مثلاً `androidx.core:core-ktx:1.12.0` (و بالاتر) بیلد را مجبور می‌کند با **API 34** کامپایل شود و روی Unity 2021.3 با خطای `requires libraries and applications that depend on it to compile against version 34` شکست می‌خورد. اگر Target API پروژهٔ شما ۳۴ یا بالاتر است، بالا بردن نسخه‌ها مشکلی ندارد.
+> - **برای وابستگی‌های این نسخه، compileSdk برابر با ۳۴ یا بالاتر لازم است.** در Unity یک Target API Level نصب‌شدهٔ حداقل ۳۴ و ابزار build سازگار با آن انتخاب کنید. اگر پروژه هنوز با API 33 کامپایل می‌شود، پیش از ارتقای پکیج باید تنظیمات build را به‌روز کنید.
+
+پکیج `1.5.0` تبلیغ تمام‌صفحهٔ تصویری، ویدئویی و HTML5 را با همان API کلاس `InterstitialAd` نمایش می‌دهد. برای HTML5 به API یا وابستگی جداگانه‌ای در Unity نیاز ندارید. جایگاه‌های جایزه‌دار از ویدئو استفاده می‌کنند؛ جایزه را فقط در `OnRewarded` بدهید.
 
 ---
 
@@ -169,11 +172,9 @@ dependencies {
 از پنل ناشر MagnetAd دو شناسه دریافت می‌کنید:
 
 - ‏**App Id** (شناسهٔ Property شما) — در متد `MagnetAd.Initialize` استفاده می‌شود.
-- ‏**Placement Id** (شناسهٔ جایگاه آگهی) — در سازندهٔ `InterstitialAd` استفاده می‌شود.
+- ‏**Placement Id** (شناسهٔ جایگاه آگهی) — در سازندهٔ `InterstitialAd` یا `BannerAd` استفاده می‌شود. بنر به جایگاه بنری جداگانه نیاز دارد.
 
 هر جایگاه را هنگام ساختن در پنل، معمولی یا جایزه‌دار تعریف می‌کنید، پس از قبل می‌دانید شناسه‌ای که در کد گذاشته‌اید از کدام نوع است. جایگاه جایزه‌دار را فقط جایی بگذارید که واقعاً به کاربر جایزه می‌دهید.
-
-> این شناسه‌ها به‌صورت رشته (string) ارسال می‌شوند و اعتبارسنجی آن‌ها بر عهدهٔ سرور است.
 
 ---
 
@@ -212,7 +213,7 @@ public class AdsManager : MonoBehaviour
             _interstitial.OnAdFailedToLoad += err => Debug.LogWarning($"Load failed: {err.Code}");
             _interstitial.OnAdShown        += () => Time.timeScale = 0f;
             _interstitial.OnAdClicked      += () => Debug.Log("Ad clicked");
-            _interstitial.OnRewarded       += () => GrantCoins(50);   // فقط جایگاه جایزه‌دار
+            _interstitial.OnRewarded       += () => Debug.Log("Reward earned");
             _interstitial.OnAdDismissed    += () =>
             {
                 Time.timeScale = 1f;
@@ -253,6 +254,8 @@ public class AdsManager : MonoBehaviour
 - ‏`LoadAd` — آبجکت آگهی را فقط یک بار می‌سازد (برای کل نشست کافی است)، رویدادها را وصل می‌کند و `RequestAd` می‌زند. در `OnAdShown` بازی متوقف و در `OnAdDismissed` و `OnAdFailedToShow` دوباره اجرا می‌شود.
 - ‏`ShowAdNow` — این متد را به رویداد مناسب بازی خود وصل کنید (مثلاً پایان مرحله). اگر آگهی آماده نباشد، یکی درخواست می‌دهد.
 - ‏`OnDestroy` — منابع را آزاد می‌کند.
+
+در جایگاه جایزه‌دار، پیام `OnRewarded` را با کد اعطای جایزه در بازی خودتان جایگزین کنید.
 
 ### نکات کلیدی
 
@@ -298,16 +301,16 @@ Show()
 |--------|-----|-------|
 | <span dir="ltr">`MagnetAd.OnInitializationComplete`</span> | <span dir="ltr">`Action<bool>`</span> | <span dir="rtl">پس از پایان `Initialize`، همراه نتیجه صادر می‌شود (علاوه بر کال‌بک خود متد). اگر بعد از پایان `Initialize` هم subscribe کنید، نتیجه را در فریم بعد دریافت می‌کنید؛ پس ترتیب فراخوانی برایتان مهم نیست. هندلرها بعد از صدور رویداد آزاد می‌شوند.</span> |
 | <span dir="ltr">`OnAdLoading`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">درخواست آگهی آغاز شد.</span> |
-| <span dir="ltr">`OnAdLoaded`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">آگهی و تصویر یا ویدیوی آن آماده شد؛ `IsLoaded` برابر true می‌شود.</span> |
+| <span dir="ltr">`OnAdLoaded`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">محتوای آگهی آماده شد؛ `IsLoaded` برابر true می‌شود.</span> |
 | <span dir="ltr">`OnAdFailedToLoad`</span> | <span dir="ltr">`Action<AdError>`</span> | <span dir="rtl">درخواست آگهی ناموفق بود (شبکه/سرور/دانلود تصویر یا ویدیو).</span> |
 | <span dir="ltr">`OnAdShown`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">آگهی نمایش داده شد.</span> |
 | <span dir="ltr">`OnAdClicked`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">کاربر روی آگهی زد (هر آگهی یک بار). بلافاصله پس از آن `OnAdDismissed` هم صادر می‌شود.</span> |
 | <span dir="ltr">`OnAdDismissed`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">آگهی بسته شد (با دکمهٔ ✕ یا در پی یک کلیک).</span> |
 | <span dir="ltr">`OnAdFailedToShow`</span> | <span dir="ltr">`Action<AdError>`</span> | <span dir="rtl">نمایش ممکن نشد (آماده نبود، پس از ۵ دقیقه اعتبارش منقضی شده، تصویر رندر نشد و …).</span> |
-| <span dir="ltr">`OnRewarded`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">فقط برای ویدیوی جایزه‌دار: کاربر ویدیو را به اندازهٔ کافی دید. در هر نمایش فقط یک بار صادر می‌شود و برای آگهی تصویری هیچ‌وقت صادر نمی‌شود. جزئیات در [گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه).</span> |
+| <span dir="ltr">`OnRewarded`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">فقط برای ویدیوی جایزه‌دار: کاربر ویدیو را به اندازهٔ کافی دید. در هر نمایش فقط یک بار صادر می‌شود و برای آگهی تصویری یا HTML5 صادر نمی‌شود. جزئیات در [گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه).</span> |
 
 > **دو نکتهٔ مهم دربارهٔ ترتیب رویدادها:**
-> - **کلیک، آگهی را می‌بندد.** پس از `OnAdClicked` همیشه `OnAdDismissed` هم می‌آید؛ پس اگر بازی را در `OnAdShown` متوقف می‌کنید، ادامهٔ آن در `OnAdDismissed` برای هر دو مسیر (بستن دستی و کلیک) درست کار می‌کند.
+> - **کلیک، تبلیغ تمام‌صفحه، از جمله HTML5 را می‌بندد.** پس از `OnAdClicked` همیشه `OnAdDismissed` هم می‌آید؛ پس اگر بازی را در `OnAdShown` متوقف می‌کنید، ادامهٔ آن در `OnAdDismissed` برای هر دو مسیر (بستن دستی و کلیک) درست کار می‌کند.
 > - **اگر تصویر آگهی پس از باز شدن رندر نشود**، آگهی بسته می‌شود و فقط `OnAdFailedToShow` با کد `ASSET_LOAD_FAILED` صادر می‌شود — در این حالت `OnAdDismissed` نمی‌آید. بنابراین اگر بازی را متوقف کرده‌اید، حتماً در `OnAdFailedToShow` هم آن را از سرگیری کنید (نمونه‌کد همین کار را می‌کند).
 
 ---
@@ -315,6 +318,8 @@ Show()
 ## گام ۷ — آگهی ویدیویی، صدا و جایزه
 
 آگهی هر درخواست ممکن است تصویری باشد یا ویدیویی. کد شما برای هر دو یکسان است: همان `RequestAd` و همان `Show`. تفاوت فقط در دو چیز است — **صدا** و **جایزه**.
+
+کنترل‌های `MagnetAd.VideoVolume` و `MagnetAd.VideoMuted` روی صدای ویدئو و HTML5 اعمال می‌شوند. HTML5 فقط برای تبلیغ تمام‌صفحهٔ معمولی است و جایزه نمی‌دهد.
 
 ### ۷-۱) کنترل صدای ویدیو
 
@@ -375,6 +380,83 @@ _interstitial.OnRewarded += () => GrantCoins(50);
 
 - کاربر می‌تواند ویدیوی جایزه‌دار را پیش از تماشای کافی ببندد. در این حالت `OnRewarded` صادر نمی‌شود و فقط `OnAdDismissed` را دریافت می‌کنید؛ پس جایزه ندهید.
 - اگر ویدیو پخش نشود، SDK خودش آگهی را می‌بندد و `OnAdFailedToShow` صادر می‌کند تا بازی شما معطل نماند.
+
+---
+
+## گام ۸ — آگهی بنری
+
+بنر نواری است که بالا یا پایین صفحه، روی بازی شما قرار می‌گیرد. آن را یک بار می‌سازید و یک بار `LoadAd` را صدا می‌زنید. از آن به بعد کار با SDK است: آگهی را طبق زمان‌بندی پنل تازه می‌کند و نمایش (Impression) را فقط وقتی می‌شمارد که بنر واقعاً دیده شود.
+
+<div dir="ltr">
+
+```csharp
+using UnityEngine;
+using MagnetAdSDK;
+
+public class BannerManager : MonoBehaviour
+{
+    [SerializeField] private string appId             = "YOUR-APP-ID";
+    [SerializeField] private string bannerPlacementId = "YOUR-BANNER-PLACEMENT-ID";
+
+    private BannerAd _banner;
+
+    void Start()
+    {
+        MagnetAd.Initialize(appId, success =>
+        {
+            if (!success) { Debug.LogWarning("MagnetAd init failed"); return; }
+
+            _banner = new BannerAd(bannerPlacementId, BannerPosition.BOTTOM);
+            _banner.OnAdLoaded       += () => Debug.Log("Banner loaded");
+            _banner.OnAdFailedToLoad += err => Debug.LogWarning($"Banner failed: {err.Code}");
+            _banner.OnAdClicked      += () => Debug.Log("Banner clicked");
+            _banner.LoadAd();
+        });
+    }
+
+    void OnDestroy()
+    {
+        _banner?.Destroy();
+        _banner = null;
+    }
+}
+```
+
+</div>
+
+## چیدمان بنر
+
+با `HeightPx` و رویداد `OnAdHeightChanged(int)` فضای بنر را داخل `Screen.safeArea` کنار بگذارید. ارتفاع برحسب پیکسل دستگاه است، حاشیهٔ نوارهای سیستم و بریدگی صفحه را شامل نمی‌شود و تا پیش از اندازه‌گیری `-1` است. پیکسل را با در نظر گرفتن مقیاس Canvas به واحد چیدمان تبدیل کنید و پس از چرخش صفحه فاصله را به‌روز کنید. `Hide()` آخرین ارتفاع را نگه می‌دارد؛ هنگام پنهان کردن یا حذف بنر، فضای رزروشده را آزاد کنید. `IsVisible` وضعیت درخواستی نمایش را نشان می‌دهد و نشانهٔ بارگذاری یا ثبت نمایش نیست.
+
+### ۸-۱) اندازه و جایگاه
+
+- بنر تمام عرض صفحه را می‌گیرد. ارتفاعش را SDK از روی همین عرض حساب می‌کند: بین **۵۰** تا **۹۰** dp، و هیچ‌وقت بیشتر از ۱۵ درصد ارتفاع صفحه نمی‌شود. اندازه را نمی‌توانید خودتان تعیین کنید.
+- جایگاه بنر یک بار در سازنده انتخاب می‌شود: `BannerPosition.TOP` یا `BannerPosition.BOTTOM` (پیش‌فرض).
+- بنر **روی** بازی رسم می‌شود و هر چیزی را که زیرش باشد می‌پوشاند. دکمه‌ها و UI مهم را در آن نوار نگذارید. SDK خودش بنر را از ناچ و نوارهای سیستم دور نگه می‌دارد.
+- بنر جزو صحنه نیست. با عوض شدن صحنه روی صفحه می‌ماند تا وقتی `Hide()` یا `Destroy()` را صدا بزنید.
+
+### ۸-۲) نمایش، پنهان کردن و تازه‌سازی
+
+- ‏`Hide()` بنر را بدون از بین بردن از صفحه برمی‌دارد و `Show()` آن را برمی‌گرداند. مثلاً وسط بازی یا وقتی آگهی تمام‌صفحه روی صفحه است از آن استفاده کنید.
+- بارگذاری‌های بعدی را SDK مدیریت می‌کند؛ برای بنر تایمر بارگذاری جداگانه نسازید.
+- با `PauseAutoRefresh()` و `ResumeAutoRefresh()` می‌توانید تازه‌سازی را خودتان متوقف و دوباره روشن کنید.
+- پس از راه‌اندازی موفق، `LoadAd()` را فقط یک بار صدا بزنید. در رویداد شکست بارگذاری دوباره آن را فراخوانی نکنید و تایمر تلاش مجدد نسازید. در صورت دریافت `THROTTLED`، درخواست دستی را متوقف کنید و بنر فعلی را نگه دارید.
+
+### ۸-۳) رویدادهای بنر
+
+| رویداد | زمان صدور |
+|--------|-----------|
+| <span dir="ltr">`OnAdLoaded`</span> | <span dir="rtl">آگهی تازه روی بنر آمد. با **هر** آگهی تازه‌ای که تازه‌سازی بیاورد دوباره صادر می‌شود.</span> |
+| <span dir="ltr">`OnAdFailedToLoad`</span> | <span dir="rtl">بارگذاری یا تازه‌سازی آگهی نگرفت. ممکن است چند بار صادر شود، چون SDK مدام دوباره تلاش می‌کند.</span> |
+| <span dir="ltr">`OnAdImpression`</span> | <span dir="rtl">آگهی فعلی به اندازهٔ کافی دیده شد و نمایش آن شمرده شد.</span> |
+| <span dir="ltr">`OnAdClicked`</span> | <span dir="rtl">کاربر روی بنر زد. کلیک مقصد آگهی را باز می‌کند و بنر را **نمی‌بندد**.</span> |
+| <span dir="ltr">`OnAdHeightChanged(int)`</span> | <span dir="rtl">ارتفاع اندازه‌گیری‌شدهٔ بنر برحسب پیکسل دستگاه تغییر کرد. فضای کنارگذاشته‌شده برای بنر را به‌روز کنید.</span> |
+
+> برخلاف `InterstitialAd`، بنر با یک نتیجه تمام نمی‌شود و مدام بارگذاری می‌کند. پس بعد از خطا لازم نیست دوباره `LoadAd` را صدا بزنید.
+
+> - **اگر تازه‌سازی ناموفق باشد،** آگهی فعلی روی صفحه می‌ماند.
+> - ‏`LoadAd` را بعد از موفقیت `Initialize` صدا بزنید. اگر زودتر صدا بزنید، `OnAdFailedToLoad` با کد `NOT_INITIALIZED` می‌گیرید و SDK خودش دوباره تلاش می‌کند.
+> - هر وقت دیگر به بنر نیاز ندارید `Destroy()` را صدا بزنید. این متد بنر را از صفحه برمی‌دارد و همهٔ کارهایش را متوقف می‌کند.
 
 ---
 
@@ -443,6 +525,29 @@ namespace MagnetAdSDK
         public void Destroy();                    // releases the ad; safe to call more than once
     }
 
+    public sealed class BannerAd : IDisposable
+    {
+        public BannerAd(string placementId,
+                        BannerPosition position = BannerPosition.BOTTOM);   // never throws
+        public string PlacementId { get; }
+        public BannerPosition Position { get; }
+        public int HeightPx { get; }              // -1 until native measurement; excludes insets
+        public event Action<int> OnAdHeightChanged; // Unity main thread; height in native pixels
+        public bool IsVisible { get; }                     // false after Hide(), true after Show()
+
+        public event Action OnAdLoaded;                    // again for every refreshed ad
+        public event Action<AdError> OnAdFailedToLoad;
+        public event Action OnAdImpression;
+        public event Action OnAdClicked;
+
+        public void LoadAd();                     // starts the banner; it refreshes by itself after that
+        public void Show();
+        public void Hide();                       // takes the banner off the screen
+        public void PauseAutoRefresh();
+        public void ResumeAutoRefresh();
+        public void Destroy();                    // removes the banner; safe to call more than once
+    }
+
     public sealed class AdError
     {
         public string Code { get; }      // one of the AdErrorCode values
@@ -451,7 +556,9 @@ namespace MagnetAdSDK
 
     public enum AdState { IDLE, LOADING, LOADED, SHOWING, DESTROYED }
 
-    public enum PlacementType { UNKNOWN, INTERSTITIAL, REWARDED }
+    public enum PlacementType { UNKNOWN, INTERSTITIAL, REWARDED, BANNER }
+
+    public enum BannerPosition { TOP, BOTTOM }
 
     public static class AdErrorCode { /* the constants listed below */ }
 }
@@ -461,7 +568,7 @@ namespace MagnetAdSDK
 
 | متد | توضیح |
 |-----|-------|
-| <span dir="ltr">`MagnetAd.Initialize(appId, cb)`</span> | <span dir="rtl">غیرمسدودکننده. در پس‌زمینه با سرور ارتباط برقرار می‌کند و نتیجه را با `bool` برمی‌گرداند. کال‌بک همیشه صدا زده می‌شود و هیچ‌وقت بی‌پاسخ نمی‌ماند. برای تلاش مجدد، دوباره صدا بزنید.</span> |
+| <span dir="ltr">`MagnetAd.Initialize(appId, cb)`</span> | <span dir="rtl">غیرمسدودکننده. در پس‌زمینه با سرور ارتباط برقرار می‌کند و نتیجه را با `bool` برمی‌گرداند. کال‌بک همیشه صدا زده می‌شود و هیچ‌وقت بی‌پاسخ نمی‌ماند. فراخوانی دوباره نتیجهٔ قبلی را برمی‌گرداند و راه‌اندازی تازه‌ای شروع نمی‌کند. شکست راه‌اندازی را مدیریت کنید و حلقهٔ تلاش مجدد نسازید.</span> |
 | <span dir="ltr">`RequestAd()`</span> | <span dir="rtl">غیرمسدودکننده. نتیجه همیشه از طریق `OnAdLoaded` یا `OnAdFailedToLoad` می‌آید. اگر درخواستی در جریان باشد، فراخوانی دوباره نادیده گرفته می‌شود (درخواست دوم به سرور نمی‌رود) و یک هشدار در Console چاپ می‌شود.</span> |
 | <span dir="ltr">`Show()`</span> | <span dir="rtl">آگهیِ از پیش بارگذاری‌شده را نمایش می‌دهد. اگر آگهی آماده نباشد `OnAdFailedToShow(AD_NOT_READY)` صادر می‌شود.</span> |
 | <span dir="ltr">`Destroy()`</span> | <span dir="rtl">منابع آگهی را آزاد می‌کند. پس از آن، نمونه غیرقابل استفاده است. اگر هنگام صدا زدنش آگهی روی صفحه باشد، `OnAdDismissed` هم صادر می‌شود تا بازیِ متوقف‌شده حتماً از سر گرفته شود.</span> |
@@ -498,6 +605,17 @@ namespace MagnetAdSDK
 | <span dir="ltr">`AdErrorCode.VIDEO_TIMEOUT`</span> | <span dir="rtl">ویدیو شروع به پخش نکرد یا وسط کار گیر کرد و هیچ پاسخی نداد؛ SDK آگهی را بست.</span> |
 | <span dir="ltr">`AdErrorCode.UNKNOWN`</span> | <span dir="rtl">سایر خطاها.</span> |
 
+کدهای تکمیلی خطای بنر:
+
+| ثابت C# | معنی |
+|---------|------|
+| <span dir="ltr">`AdErrorCode.UNKNOWN_PLACEMENT`</span> | <span dir="rtl">سرور این Placement Id را نمی‌شناسد.</span> |
+| <span dir="ltr">`AdErrorCode.PLACEMENT_INACTIVE`</span> | <span dir="rtl">جایگاه در پنل غیرفعال است.</span> |
+| <span dir="ltr">`AdErrorCode.REJECTED_DEVICE`</span> | <span dir="rtl">آگهی روی این دستگاه در دسترس نیست.</span> |
+| <span dir="ltr">`AdErrorCode.THROTTLED`</span> | <span dir="rtl">آگهی تازه خیلی زود بعد از آگهی قبلی درخواست شد. آگهی فعلی سر جایش می‌ماند.</span> |
+| <span dir="ltr">`AdErrorCode.NO_ELIGIBLE_CAMPAIGN`</span> | <span dir="rtl">فعلاً هیچ کمپینی با این درخواست جور نیست.</span> |
+| <span dir="ltr">`AdErrorCode.FREQUENCY_CAPPED`</span> | <span dir="rtl">آگهی فعلاً در دسترس نیست؛ بارگذاری‌های بعدی را به بنر بسپارید.</span> |
+
 ---
 
 ## عیب‌یابی مشکلات رایج
@@ -517,6 +635,8 @@ namespace MagnetAdSDK
 | ‏`AD_EXPIRED` هنگام نمایش | از بارگذاری آگهی بیش از ۵ دقیقه گذشته و کهنه شده؛ در هندلر خطا دوباره `RequestAd()` بزنید تا آگهی تازه بگیرید (الگوی نمونه‌کد همین کار را می‌کند). |
 | ‏`OnRewarded` هیچ‌وقت صادر نمی‌شود | یا جایگاه از نوع جایزه‌دار نیست (Placement Id را بررسی کنید)، یا کاربر ویدیو را پیش از تماشای کافی بسته است. `Initialize` را با `debugMode: true` صدا بزنید و لاگ‌های `MagnetAd` را در logcat بخوانید. |
 | ‏`OnAdFailedToShow(VIDEO_TIMEOUT)` | پخش‌کنندهٔ ویدیو گیر کرده است. اگر بارها تکرار شد، مدل دستگاه را برای تیم مگنت بفرستید. |
+| بنر نمایش داده نمی‌شود | ‏`OnAdFailedToLoad` را بررسی کنید: `UNKNOWN_PLACEMENT` یا `PLACEMENT_INACTIVE` یعنی شناسه یا تنظیم پنل درست نیست. همچنین مطمئن شوید `Hide()` را صدا نزده‌اید و `LoadAd()` بعد از `Initialize` موفق صدا زده شده است. |
+| بنر دکمه‌های بازی را می‌پوشاند | بنر روی بازی رسم می‌شود. نوار بالا یا پایین صفحه (تا ۹۰ dp) را خالی بگذارید یا بنر را به لبهٔ دیگر ببرید. |
 | روی دستگاه نصب نمی‌شود (Honor/Huawei) | حالت **Pure Mode** را در تنظیمات دستگاه خاموش کنید؛ همچنین مطمئن شوید بیلد شامل **ARM64** و Backend روی **IL2CPP** است. |
 
 برای دیباگ بهتر، پیام‌های سمت یونیتی با پیشوند `[MagnetAd]` در Console و logcat قابل مشاهده‌اند.
@@ -526,12 +646,13 @@ namespace MagnetAdSDK
 ## محدودیت‌ها
 
 - فقط **بیلد اندروید** (iOS و Unity Editor پشتیبانی نمی‌شوند؛ در Editor و سایر پلتفرم‌ها همهٔ فراخوانی‌ها با هشدار، بی‌اثر و ناموفق برمی‌گردند).
-- فقط آگهی **Interstitial** (تصویری و ویدیویی جایزه‌دار).
-- بدون Banner و Native در این نسخه.
+- آگهی **Interstitial** (تصویری و ویدیویی جایزه‌دار) و آگهی **Banner**.
+- بدون Native در این نسخه.
+- بنر همیشه تمام‌عرض و بالا یا پایین صفحه است و نمی‌توان آن را داخل UI خودتان گذاشت.
 - کد شما نمی‌تواند تعیین کند محتوای آگهی تصویر باشد یا ویدیو.
 
 ---
 
-*نسخهٔ پکیج: `1.1.0` — در زمان اجرا از ثابت `MagnetAd.Version` قابل خواندن است.*
+*نسخهٔ پکیج: `1.5.0` — در زمان اجرا از ثابت `MagnetAd.Version` قابل خواندن است.*
 
 </div>
