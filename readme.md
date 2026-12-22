@@ -95,7 +95,7 @@ https://github.com/MagnetAds/magad-unity-package/releases
 
 ## Step 2 — Gradle dependencies
 
-Package `1.5.0` supports image, video and HTML5 full-screen interstitial creatives through the existing `InterstitialAd` API. HTML5 ads require no additional Unity API or dependency. Rewarded placements use video; grant rewards only through `OnRewarded`.
+Package `1.5.3` supports image, video and HTML5 full-screen interstitial creatives through the existing `InterstitialAd` API. HTML5 ads require no additional Unity API or dependency. Rewarded placements use video; grant rewards only through `OnRewarded`.
 
 **This is the most important setup step.** The standard libraries the SDK needs at runtime must be downloaded by Gradle. If you skip this step, the app will crash on `Initialize` with a `NoClassDefFoundError`.
 
@@ -103,7 +103,7 @@ There are two methods; do **only one** of them.
 
 ### Method A) External Dependency Manager (EDM4U)
 
-If you already have [EDM4U](https://github.com/googlesamples/unity-jar-resolver) in your project (it comes with most Google/Firebase SDKs), no manual work is needed: the `Editor/MagnetAdDependencies.xml` file inside the package is found and resolved automatically.
+If you already have [EDM4U](https://github.com/googlesamples/unity-jar-resolver) in your project (it comes with most Google/Firebase SDKs), it reads `Editor/MagnetAdDependencies.xml` from the package. After importing or updating the SDK, run `Assets → External Dependency Manager → Android Resolver → Force Resolve` to refresh the resolved dependencies.
 
 ### Method B) Add them by hand to mainTemplate.gradle
 
@@ -118,14 +118,27 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1'
     implementation 'com.google.android.gms:play-services-ads-identifier:18.1.0'
 **DEPS**}
 ```
 
-> - If another SDK (Firebase, AdMob and so on) brings the same libraries with a **different version**, that is fine — Gradle picks the higher one. The only real problem is when another plugin puts the same libraries in `Plugins/Android` as **raw jar/aar files** (the Duplicate class error — see [Troubleshooting](#troubleshooting)).
+> - If another SDK brings the same libraries, check the selected runtime versions. Rules such as `force` or `strictly` can change version selection. Raw jar/aar copies in `Plugins/Android` can also cause conflicts; see [Troubleshooting](#troubleshooting).
 > - To download these libraries, the build machine needs access to `google()`/`mavenCentral()` or a mirror such as `maven.myket.ir`.
-> - **`play-services-ads-identifier` is not optional.** Without it, the app crashes on the first ad request with a `NoClassDefFoundError`. Because access to Google's repository is limited in Iran, get this library and the one it depends on (`play-services-basement`) from the `https://maven.myket.ir/` mirror, and put that mirror **before** `google()`.
+> - **`play-services-ads-identifier` is required at runtime**, even if your app removes the `AD_ID` permission. Removing the library can cause `NoClassDefFoundError` on an ad request. If Google's repository is unavailable, resolve it and its transitive dependencies through the `https://maven.myket.ir/` mirror before `google()`.
 > - **Android compile SDK 34 or newer is required** by the bundled dependency versions. In Unity, select an installed Target API Level of at least 34 and use an Android build toolchain compatible with that API. Projects still compiling against API 33 must update their build setup before upgrading this package.
+
+### Checking Serialization versions
+
+The tested dependency set uses **1.8.1 for both JSON and Core**. Mixing JSON 1.8.1 with Core older than 1.8.1 can cause `AbstractMethodError` when processing an ad response.
+
+If this happens, export an Android Gradle project and run this command from its root:
+
+```shell
+./gradlew :launcher:dependencyInsight --dependency kotlinx-serialization --configuration releaseRuntimeClasspath
+```
+
+On Windows, use `gradlew.bat`. Adapt the module name and configuration to your export and the affected release variant. Check the selected versions of `kotlinx-serialization-json-jvm` and `kotlinx-serialization-core-jvm`. Review `force`, `strictly`, substitutions, and raw copies of these libraries. Align Core and JSON with the tested versions above. If another SDK requires newer versions, verify a compatible pair rather than forcing an older version.
 
 ---
 
@@ -236,7 +249,7 @@ A short note on each part:
 - **Every show uses up the ad:** after each successful `Show` (the `OnAdDismissed` event), call `RequestAd` again for the next one.
 - **Do not forget `Destroy`:** call `Destroy()` in the `OnDestroy` of whatever owns the ad, so the resources are released. The class is also `IDisposable` (usable with `using`). If you forget, the SDK prints a warning in the Console when the object is collected.
 - **If an ad is on screen when you call `Destroy`:** the `OnAdDismissed` event is still raised. So if you paused the game in `OnAdShown`, the game still comes back even if the scene changes in the middle of an ad.
-- **Preloading:** request the ad early (after a successful `Initialize`, or after the previous ad closes) so it is ready the moment you need it. A loaded ad stays valid for **5 minutes**; if you do not show it within that time it expires and you have to call `RequestAd()` again to get a fresh one.
+- **Preloading:** request the ad early (after a successful `Initialize`, or after the previous ad closes). Loaded ads can expire; do not assume a fixed validity period. Check `IsLoaded` before `Show()` and handle `OnAdFailedToShow` with `AD_EXPIRED` by calling `RequestAd()` for a fresh ad.
 
 ---
 
@@ -275,7 +288,7 @@ Show()
 | `OnAdShown` | `Action` | The ad was shown. |
 | `OnAdClicked` | `Action` | The user tapped the ad (once per ad). `OnAdDismissed` follows right after it. |
 | `OnAdDismissed` | `Action` | The ad closed (with the ✕ button or after a click). |
-| `OnAdFailedToShow` | `Action<AdError>` | The ad could not be shown (not ready, expired after its 5-minute validity window, the image did not render, and so on). |
+| `OnAdFailedToShow` | `Action<AdError>` | The ad could not be shown (not ready, expired, the image did not render, and so on). |
 | `OnRewarded` | `Action` | Rewarded video only: the user watched long enough. Raised once per rewarded video show, never for image or HTML5 ads. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
 > **Two important points about the order of events:**
@@ -523,7 +536,7 @@ namespace MagnetAdSDK
 | `MagnetAd.VideoMuted` | Silences video and HTML5 audio without clearing `VideoVolume`, so unmuting returns to the same level. |
 | `PlacementType` | The kind of the loaded ad. `UNKNOWN` before `OnAdLoaded`. See [Step 7](#step-7--video-ads-sound-and-rewards). |
 
-> **About `IsLoaded`:** a loaded ad is valid for 5 minutes, and an expired one reports `false` quickly, so this value does not go stale. Every successful show uses up the ad and `IsLoaded` becomes `false` again; you must call `RequestAd()` for the next one. Read this property from the main thread only.
+> **About `IsLoaded`:** read this property on the main thread before showing an ad. Readiness can change before `Show()` runs, so also handle `OnAdFailedToShow`, including `AD_EXPIRED`. Request a fresh ad after expiry. Every successful show uses up the ad; call `RequestAd()` for the next one. Do not calculate expiry using a fixed timer.
 
 > **Calling from other threads:** you can call any public method from any thread (inside Firebase's `ContinueWith`, for example). The SDK moves the work to the main thread itself. All events are always raised on the Unity main thread.
 
@@ -542,7 +555,7 @@ Always compare `AdError.Code` against the constants in the `AdErrorCode` class, 
 | `AdErrorCode.ASSET_LOAD_FAILED` | Downloading or showing the ad image or video failed. |
 | `AdErrorCode.NO_FILL` | There is no suitable ad for this request right now. This is not a fault; request again a little later. |
 | `AdErrorCode.AD_NOT_READY` | `Show()` was called with no loaded ad. |
-| `AdErrorCode.AD_EXPIRED` | The cached ad has expired. An ad is valid for 5 minutes after it loads; call RequestAd again to get a new one. |
+| `AdErrorCode.AD_EXPIRED` | The loaded ad has expired. Call `RequestAd()` to load a fresh ad; do not assume a fixed validity period. |
 | `AdErrorCode.ACTIVITY_UNAVAILABLE` | The app screen was not available and the ad could not be shown. |
 | `AdErrorCode.SHOW_FAILED` | An unknown error while showing the ad. |
 | `AdErrorCode.TIMEOUT` | Getting the ad took too long. |
@@ -571,6 +584,7 @@ Additional banner error codes and how to interpret them:
 |---------|---------------|
 | The error `The type or namespace name 'MagnetAdSDK' could not be found` | Either the package is not fully installed (fix the other error in the Console first), or you forgot `using MagnetAdSDK;`. |
 | Crash on `Initialize` on the device with `NoClassDefFoundError: kotlinx/coroutines/...` (or okhttp/serialization) | The Gradle dependencies were not added — do [Step 2](#step-2--gradle-dependencies). |
+| `AbstractMethodError` when processing an ad response | Check the resolved Serialization Core and JSON versions and any rules forcing older versions; see [Checking Serialization versions](#checking-serialization-versions). |
 | Crash on the first ad request with `NoClassDefFoundError: com/google/android/gms/ads/identifier/AdvertisingIdClient` | The `play-services-ads-identifier` dependency was not added — do [Step 2](#step-2--gradle-dependencies). |
 | Build error `Duplicate class kotlin...` or `Duplicate class okhttp3...` | Another plugin put the same libraries in `Plugins/Android` as **raw jar/aar files**. Delete the duplicated raw file so the Maven version is used instead. |
 | Build error `Duplicate class kotlin.collections.jdk8...` (or any class from `kotlin-stdlib-jdk7` / `kotlin-stdlib-jdk8`) | Deleting a raw file does not fix this one. Since Kotlin 1.8, `kotlin-stdlib-jdk7` and `kotlin-stdlib-jdk8` are merged into `kotlin-stdlib` itself. If another plugin brings an old version (`1.6.x` for example) of those two, the same classes enter the build twice. In a normal Android project the Kotlin plugin resolves this automatically, but the Unity build does not have that plugin, so it has to be done by hand. Add this block to `mainTemplate.gradle`:<br>`configurations.all {`<br>`  resolutionStrategy.eachDependency { details ->`<br>`    if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib-jdk')) {`<br>`      details.useTarget 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'`<br>`    }`<br>`  }`<br>`}` |
@@ -579,7 +593,7 @@ Additional banner error codes and how to interpret them:
 | The warning `Ads are only available in Android builds` in the Editor | This is normal — ads are only supported in an Android build; test on a device. |
 | The installed market does not open and the browser opens instead | The `<queries>` section was dropped during the merge; check the merged manifest output of the build (it must contain the three market packages). |
 | `Show()` immediately gives `AD_NOT_READY` | Call `RequestAd()` before showing and wait for `OnAdLoaded`. |
-| `AD_EXPIRED` when showing | More than 5 minutes passed since the ad loaded, so it went stale; call `RequestAd()` again in the error handler to get a new ad (the sample code does exactly this). |
+| `AD_EXPIRED` when showing | The loaded ad expired before it could be shown. Call `RequestAd()` again in the error handler and wait for `OnAdLoaded`. |
 | `OnRewarded` never fires | The placement is not a rewarded one (check the Placement Id), or the user closed the video before watching enough. Call `Initialize` with `debugMode: true` and read the `MagnetAd` logs in logcat. |
 | `OnAdFailedToShow(VIDEO_TIMEOUT)` | The video player stalled. If it happens again and again, send the device model to the Magnet team. |
 | The banner does not appear | Check `OnAdFailedToLoad`: `UNKNOWN_PLACEMENT` or `PLACEMENT_INACTIVE` means the id or the panel setting is wrong. Also make sure you did not call `Hide()`, and that `LoadAd()` came after a successful `Initialize`. |
@@ -600,4 +614,4 @@ For easier debugging, Unity-side messages are prefixed with `[MagnetAd]` and can
 
 ---
 
-*Package version: `1.5.0` — readable at runtime from the `MagnetAd.Version` constant.*
+*Package version: `1.5.3` — readable at runtime from the `MagnetAd.Version` constant.*

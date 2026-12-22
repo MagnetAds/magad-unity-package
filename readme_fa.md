@@ -119,7 +119,7 @@ https://github.com/MagnetAds/magad-unity-package/releases
 
 ### روش الف) External Dependency Manager (EDM4U)
 
-اگر در پروژهٔ خود [EDM4U](https://github.com/googlesamples/unity-jar-resolver) دارید (همراه اکثر SDKهای گوگل/فایربیس نصب می‌شود)، هیچ کار دستی‌ای لازم نیست: فایل `Editor/MagnetAdDependencies.xml` داخل پکیج به‌صورت خودکار شناسایی و Resolve می‌شود.
+اگر در پروژهٔ خود [EDM4U](https://github.com/googlesamples/unity-jar-resolver) دارید (همراه اکثر SDKهای گوگل/فایربیس نصب می‌شود)، وابستگی‌ها از فایل `Editor/MagnetAdDependencies.xml` خوانده می‌شوند. پس از نصب یا به‌روزرسانی SDK، از مسیر `Assets → External Dependency Manager → Android Resolver → Force Resolve` وابستگی‌ها را دوباره Resolve کنید.
 
 ### روش ب) افزودن دستی به mainTemplate.gradle
 
@@ -136,18 +136,35 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1'
     implementation 'com.google.android.gms:play-services-ads-identifier:18.1.0'
 **DEPS**}
 ```
 
 </div>
 
-> - اگر SDK دیگری (فایربیس، AdMob و …) همین کتابخانه‌ها را با **نسخهٔ متفاوت** بیاورد مشکلی نیست — Gradle نسخهٔ بالاتر را انتخاب می‌کند. مشکل فقط زمانی است که پلاگین دیگری همین کتابخانه‌ها را به‌صورت **فایل خام jar/aar** در `Plugins/Android` گذاشته باشد (خطای Duplicate class — بخش [عیب‌یابی](#عیبیابی-مشکلات-رایج)).
+> - اگر SDK دیگری همین کتابخانه‌ها را اضافه می‌کند، نسخه‌های نهایی زمان اجرا را بررسی کنید. قواعدی مانند `force` و `strictly` می‌توانند انتخاب نسخه را تغییر دهند. فایل‌های خام jar/aar در `Plugins/Android` هم ممکن است تداخل ایجاد کنند؛ بخش [عیب‌یابی](#عیبیابی-مشکلات-رایج) را ببینید.
 > - برای دانلود این کتابخانه‌ها، ماشین بیلد باید به `google()`/`mavenCentral()` (یا میرورهایی مثل `maven.myket.ir`) دسترسی داشته باشد.
-> - **‏`play-services-ads-identifier` اختیاری نیست.** اگر این کتابخانه نباشد، برنامه در اولین درخواست آگهی با `NoClassDefFoundError` کرش می‌کند. چون دسترسی به مخزن گوگل در ایران محدود است، این کتابخانه و وابستگی‌اش (`play-services-basement`) را از میرور `https://maven.myket.ir/` بگیرید و این میرور را **قبل از** `google()` قرار دهید.
+> - **وابستگی `play-services-ads-identifier` در زمان اجرا الزامی است**؛ حتی اگر مجوز `AD_ID` را از مانیفست حذف می‌کنید. حذف کتابخانه می‌تواند هنگام درخواست آگهی باعث `NoClassDefFoundError` شود. اگر مخزن گوگل در دسترس نیست، این کتابخانه و وابستگی‌هایش را از میرور `https://maven.myket.ir/` بگیرید و آن را **قبل از** `google()` قرار دهید.
 > - **برای وابستگی‌های این نسخه، compileSdk برابر با ۳۴ یا بالاتر لازم است.** در Unity یک Target API Level نصب‌شدهٔ حداقل ۳۴ و ابزار build سازگار با آن انتخاب کنید. اگر پروژه هنوز با API 33 کامپایل می‌شود، پیش از ارتقای پکیج باید تنظیمات build را به‌روز کنید.
 
-پکیج `1.5.0` تبلیغ تمام‌صفحهٔ تصویری، ویدئویی و HTML5 را با همان API کلاس `InterstitialAd` نمایش می‌دهد. برای HTML5 به API یا وابستگی جداگانه‌ای در Unity نیاز ندارید. جایگاه‌های جایزه‌دار از ویدئو استفاده می‌کنند؛ جایزه را فقط در `OnRewarded` بدهید.
+پکیج `1.5.3` تبلیغ تمام‌صفحهٔ تصویری، ویدئویی و HTML5 را با همان API کلاس `InterstitialAd` نمایش می‌دهد. برای HTML5 به API یا وابستگی جداگانه‌ای در Unity نیاز ندارید. جایگاه‌های جایزه‌دار از ویدئو استفاده می‌کنند؛ جایزه را فقط در `OnRewarded` بدهید.
+
+### بررسی نسخه‌های Serialization
+
+در ترکیب آزمایش‌شده، **JSON و Core هر دو روی نسخهٔ `1.8.1` هستند**. ترکیب JSON نسخهٔ `1.8.1` با Core قدیمی‌تر می‌تواند هنگام پردازش پاسخ آگهی باعث `AbstractMethodError` شود.
+
+در صورت بروز این خطا، از پروژه خروجی Android Gradle بگیرید و دستور زیر را از ریشهٔ آن اجرا کنید:
+
+<div dir="ltr">
+
+```shell
+./gradlew :launcher:dependencyInsight --dependency kotlinx-serialization --configuration releaseRuntimeClasspath
+```
+
+</div>
+
+در ویندوز از `gradlew.bat` استفاده کنید. نام ماژول و configuration را با خروجی پروژه و بیلد دارای خطا هماهنگ کنید. نسخه‌های انتخاب‌شدهٔ `kotlinx-serialization-json-jvm` و `kotlinx-serialization-core-jvm` را بررسی کنید. قواعد `force` و `strictly`، جایگزینی وابستگی‌ها و فایل‌های خام این کتابخانه‌ها را هم بررسی کنید. Core و JSON را با نسخه‌های آزمایش‌شدهٔ بالا هماهنگ کنید. اگر SDK دیگری نسخه‌های جدیدتر می‌خواهد، سازگاری آن ترکیب را بررسی کنید و نسخهٔ قدیمی‌تر را تحمیل نکنید.
 
 ---
 
@@ -263,7 +280,7 @@ public class AdsManager : MonoBehaviour
 - **هر نمایش، آگهی را مصرف می‌کند:** بعد از هر `Show` موفق (رویداد `OnAdDismissed`) برای نمایش بعدی دوباره `RequestAd` بزنید.
 - ‏**`Destroy` را فراموش نکنید:** در `OnDestroy` مالکِ آگهی، متد `Destroy()` را صدا بزنید تا منابع آزاد شوند. کلاس `IDisposable` هم هست (قابل استفاده با `using`). اگر فراموش شود، SDK هنگام جمع‌آوری آبجکت یک هشدار در Console چاپ می‌کند.
 - **اگر هنگام `Destroy` آگهی روی صفحه باشد:** رویداد `OnAdDismissed` باز هم صادر می‌شود. پس اگر بازی را در `OnAdShown` متوقف کرده باشید، حتی با تعویض صحنه در وسط نمایش آگهی، بازی از حالت توقف خارج می‌شود.
-- **پیش‌بارگذاری:** آگهی را زودتر (پس از `Initialize` موفق یا پس از بسته‌شدن آگهی قبلی) درخواست کنید تا هنگام نیاز فوراً آماده باشد. آگهیِ بارگذاری‌شده تا **۵ دقیقه** معتبر است؛ اگر در این مدت نمایش داده نشود منقضی می‌شود و باید با `RequestAd()` آگهی تازه بگیرید.
+- **پیش‌بارگذاری:** آگهی را زودتر، پس از `Initialize` موفق یا پس از بسته‌شدن آگهی قبلی، درخواست کنید. آگهی ممکن است منقضی شود؛ مدت اعتبار ثابتی فرض نکنید. پیش از `Show()` مقدار `IsLoaded` را بررسی کنید و در صورت دریافت `AD_EXPIRED` از `OnAdFailedToShow`، با `RequestAd()` آگهی تازه بگیرید.
 
 ---
 
@@ -306,7 +323,7 @@ Show()
 | <span dir="ltr">`OnAdShown`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">آگهی نمایش داده شد.</span> |
 | <span dir="ltr">`OnAdClicked`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">کاربر روی آگهی زد (هر آگهی یک بار). بلافاصله پس از آن `OnAdDismissed` هم صادر می‌شود.</span> |
 | <span dir="ltr">`OnAdDismissed`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">آگهی بسته شد (با دکمهٔ ✕ یا در پی یک کلیک).</span> |
-| <span dir="ltr">`OnAdFailedToShow`</span> | <span dir="ltr">`Action<AdError>`</span> | <span dir="rtl">نمایش ممکن نشد (آماده نبود، پس از ۵ دقیقه اعتبارش منقضی شده، تصویر رندر نشد و …).</span> |
+| <span dir="ltr">`OnAdFailedToShow`</span> | <span dir="ltr">`Action<AdError>`</span> | <span dir="rtl">نمایش ممکن نشد؛ مثلاً آگهی آماده نبود، منقضی شده بود یا تصویر نمایش داده نشد.</span> |
 | <span dir="ltr">`OnRewarded`</span> | <span dir="ltr">`Action`</span> | <span dir="rtl">فقط برای ویدیوی جایزه‌دار: کاربر ویدیو را به اندازهٔ کافی دید. در هر نمایش فقط یک بار صادر می‌شود و برای آگهی تصویری یا HTML5 صادر نمی‌شود. جزئیات در [گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه).</span> |
 
 > **دو نکتهٔ مهم دربارهٔ ترتیب رویدادها:**
@@ -576,7 +593,7 @@ namespace MagnetAdSDK
 | <span dir="ltr">`MagnetAd.VideoMuted`</span> | <span dir="rtl">بی‌صدا کردن ویدیو بدون پاک شدن `VideoVolume`؛ با `false` شدن دوباره، صدا به همان سطح قبلی برمی‌گردد.</span> |
 | <span dir="ltr">`PlacementType`</span> | <span dir="rtl">نوع آگهیِ بارگذاری‌شده. پیش از `OnAdLoaded` برابر `UNKNOWN` است. جزئیات در [گام ۷](#گام-۷--آگهی-ویدیویی-صدا-و-جایزه).</span> |
 
-> **دربارهٔ `IsLoaded`:** آگهیِ بارگذاری‌شده ۵ دقیقه اعتبار دارد و آگهیِ منقضی‌شده به‌سرعت `false` گزارش می‌شود، پس این مقدار کهنه نمی‌ماند. هر نمایش موفق، آگهی را مصرف می‌کند و `IsLoaded` دوباره `false` می‌شود؛ برای نمایش بعدی باید `RequestAd()` بزنید. این پراپرتی را فقط از ترد اصلی بخوانید.
+> **دربارهٔ `IsLoaded`:** این پراپرتی را روی ترد اصلی و پیش از نمایش آگهی بخوانید. آمادگی آگهی ممکن است تا اجرای `Show()` تغییر کند؛ پس `OnAdFailedToShow` و خطای `AD_EXPIRED` را هم مدیریت کنید. پس از انقضا، آگهی تازه درخواست کنید. هر نمایش موفق آگهی را مصرف می‌کند؛ برای نمایش بعدی باید `RequestAd()` بزنید. زمان انقضا را با تایمر ثابت محاسبه نکنید.
 
 > **فراخوانی از تردهای دیگر:** همهٔ متدهای عمومی را می‌توانید از هر تردی صدا بزنید (مثلاً داخل `ContinueWith` فایربیس). SDK خودش کار را به ترد اصلی منتقل می‌کند. همهٔ رویدادها هم همیشه روی ترد اصلی Unity صادر می‌شوند.
 
@@ -595,7 +612,7 @@ namespace MagnetAdSDK
 | <span dir="ltr">`AdErrorCode.ASSET_LOAD_FAILED`</span> | <span dir="rtl">دانلود یا نمایش تصویر یا ویدیوی آگهی ناموفق بود.</span> |
 | <span dir="ltr">`AdErrorCode.NO_FILL`</span> | <span dir="rtl">در حال حاضر آگهی مناسبی برای این درخواست وجود ندارد. خطا نیست؛ کمی بعد دوباره درخواست دهید.</span> |
 | <span dir="ltr">`AdErrorCode.AD_NOT_READY`</span> | <span dir="rtl">`Show()` بدون آگهیِ بارگذاری‌شده صدا زده شد.</span> |
-| <span dir="ltr">`AdErrorCode.AD_EXPIRED`</span> | <span dir="rtl">آگهیِ کش‌شده منقضی شده است. هر آگهی از لحظهٔ بارگذاری ۵ دقیقه اعتبار دارد؛ برای گرفتن آگهی تازه دوباره RequestAd کنید.</span> |
+| <span dir="ltr">`AdErrorCode.AD_EXPIRED`</span> | <span dir="rtl">آگهیِ بارگذاری‌شده منقضی شده است. با `RequestAd()` آگهی تازه بگیرید؛ مدت اعتبار ثابتی فرض نکنید.</span> |
 | <span dir="ltr">`AdErrorCode.ACTIVITY_UNAVAILABLE`</span> | <span dir="rtl">صفحهٔ برنامه در دسترس نبود و نمایش ممکن نشد.</span> |
 | <span dir="ltr">`AdErrorCode.SHOW_FAILED`</span> | <span dir="rtl">خطای نامشخص هنگام نمایش آگهی.</span> |
 | <span dir="ltr">`AdErrorCode.TIMEOUT`</span> | <span dir="rtl">دریافت آگهی خیلی طول کشید.</span> |
@@ -624,6 +641,7 @@ namespace MagnetAdSDK
 |-------|--------------|
 | خطای `The type or namespace name 'MagnetAdSDK' could not be found` | یا پکیج کامل نصب نشده (خطای دیگری در Console را برطرف کنید)، یا `using MagnetAdSDK;` را فراموش کرده‌اید. |
 | کرش هنگام `Initialize` روی دستگاه با `NoClassDefFoundError: kotlinx/coroutines/...` (یا okhttp/serialization) | وابستگی‌های Gradle اضافه نشده‌اند — [گام ۲](#گام-۲--وابستگیهای-gradle) را انجام دهید. |
+| ‏`AbstractMethodError` هنگام پردازش پاسخ آگهی | نسخه‌های نهایی Serialization Core و JSON و قواعد تحمیل نسخهٔ قدیمی را بررسی کنید؛ بخش «بررسی نسخه‌های Serialization» را ببینید. |
 | کرش هنگام اولین درخواست آگهی با `NoClassDefFoundError: com/google/android/gms/ads/identifier/AdvertisingIdClient` | وابستگی `play-services-ads-identifier` اضافه نشده است — [گام ۲](#گام-۲--وابستگیهای-gradle) را انجام دهید. |
 | خطای بیلد `Duplicate class kotlin...` یا `Duplicate class okhttp3...` | پلاگین دیگری همین کتابخانه‌ها را به‌صورت **jar/aar خام** در `Plugins/Android` گذاشته است. فایل خام تکراری را حذف کنید تا نسخهٔ Maven جایگزین شود. |
 | خطای بیلد `Duplicate class kotlin.collections.jdk8...` (یا هر کلاسی از `kotlin-stdlib-jdk7` / `kotlin-stdlib-jdk8`) | این حالت با حذف فایل خام درست نمی‌شود. از Kotlin 1.8 به بعد، `kotlin-stdlib-jdk7` و `kotlin-stdlib-jdk8` داخل خودِ `kotlin-stdlib` ادغام شده‌اند. اگر پلاگین دیگری نسخهٔ قدیمی (مثلاً `1.6.x`) از آن دو را بیاورد، همان کلاس‌ها دوبار وارد بیلد می‌شوند. در پروژه‌های اندروید معمولی، پلاگین Kotlin این تداخل را خودکار حل می‌کند، اما بیلد Unity آن پلاگین را ندارد، پس باید دستی حل شود. این بلوک را در `mainTemplate.gradle` اضافه کنید: <div dir="ltr"><br>`configurations.all {`<br>`  resolutionStrategy.eachDependency { details ->`<br>`    if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib-jdk')) {`<br>`      details.useTarget 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'`<br>`    }`<br>`  }`<br>`}`</div> |
@@ -632,7 +650,7 @@ namespace MagnetAdSDK
 | در Editor هشدار `Ads are only available in Android builds` | رفتار طبیعی است — نمایش آگهی فقط در بیلد اندروید پشتیبانی می‌شود؛ روی دستگاه آزمایش کنید. |
 | مارکت نصب‌شده باز نمی‌شود و به مرورگر می‌رود | بخش `<queries>` هنگام merge حذف شده است؛ خروجی merged manifest بیلد را بررسی کنید (باید سه پکیج مارکت را داشته باشد). |
 | ‏`Show()` بلافاصله `AD_NOT_READY` می‌دهد | قبل از نمایش، `RequestAd()` بزنید و منتظر `OnAdLoaded` بمانید. |
-| ‏`AD_EXPIRED` هنگام نمایش | از بارگذاری آگهی بیش از ۵ دقیقه گذشته و کهنه شده؛ در هندلر خطا دوباره `RequestAd()` بزنید تا آگهی تازه بگیرید (الگوی نمونه‌کد همین کار را می‌کند). |
+| ‏`AD_EXPIRED` هنگام نمایش | آگهی پیش از نمایش منقضی شده است. در کال‌بک خطا دوباره `RequestAd()` بزنید و منتظر `OnAdLoaded` بمانید. |
 | ‏`OnRewarded` هیچ‌وقت صادر نمی‌شود | یا جایگاه از نوع جایزه‌دار نیست (Placement Id را بررسی کنید)، یا کاربر ویدیو را پیش از تماشای کافی بسته است. `Initialize` را با `debugMode: true` صدا بزنید و لاگ‌های `MagnetAd` را در logcat بخوانید. |
 | ‏`OnAdFailedToShow(VIDEO_TIMEOUT)` | پخش‌کنندهٔ ویدیو گیر کرده است. اگر بارها تکرار شد، مدل دستگاه را برای تیم مگنت بفرستید. |
 | بنر نمایش داده نمی‌شود | ‏`OnAdFailedToLoad` را بررسی کنید: `UNKNOWN_PLACEMENT` یا `PLACEMENT_INACTIVE` یعنی شناسه یا تنظیم پنل درست نیست. همچنین مطمئن شوید `Hide()` را صدا نزده‌اید و `LoadAd()` بعد از `Initialize` موفق صدا زده شده است. |
@@ -653,6 +671,6 @@ namespace MagnetAdSDK
 
 ---
 
-*نسخهٔ پکیج: `1.5.0` — در زمان اجرا از ثابت `MagnetAd.Version` قابل خواندن است.*
+*نسخهٔ پکیج: `1.5.3` — در زمان اجرا از ثابت `MagnetAd.Version` قابل خواندن است.*
 
 </div>
